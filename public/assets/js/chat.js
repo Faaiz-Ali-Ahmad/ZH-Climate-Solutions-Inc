@@ -1,5 +1,5 @@
 /* ZH Climate — assistant chat
-   Knowledge engine built from the site content (works everywhere, no setup). */
+   Built-in knowledge engine (works everywhere, no setup) + optional AI mode via config.aiEndpoint (/api/chat). */
 (() => {
   const KB = window.ZH_KB, CFG = window.ZH_CONFIG || {};
   const root = document.querySelector('.chat'); if (!root || !KB) return;
@@ -14,7 +14,7 @@
     phone: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h3l2 5-2.5 1.5a11 11 0 0 0 7 7L16 14l5 2v3a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>',
     cal: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'
   };
-  let history = [], busy = false;
+  let history = [], aiOff = location.protocol === 'file:' || CFG.aiEndpoint === '' || CFG.aiEndpoint === false, busy = false;
   // short-term memory: what we last asked and offered, so one-word replies ("repair", "yes") make sense
   let ctx = { visit: null, awaiting: null, offer: null };
   const save = () => { try { sessionStorage.setItem('zh-chat', log.innerHTML); sessionStorage.setItem('zh-chat-h', JSON.stringify(history.slice(-20))); sessionStorage.setItem('zh-chat-c', JSON.stringify(ctx)); sessionStorage.setItem('zh-chat-chips', chips.innerHTML); } catch {} };
@@ -189,14 +189,33 @@
     history.push({ role: 'assistant', content: r.html.replace(/\*\*/g, '') });
   }
 
+  /* ---------- AI mode (optional) ---------- */
+  async function askAI() {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(CFG.aiEndpoint || '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12), page: document.title }), signal: ctl.signal });
+      if (!r.ok) { if ([404, 405, 501, 503].includes(r.status)) aiOff = true; return null; }
+      const j = await r.json(); return j && j.reply ? j : null;
+    } catch { return null; } finally { clearTimeout(to); }
+  }
+
   async function send(text) {
     text = String(text || '').trim(); if (!text || busy) return;
     bubble(esc(text), 'me'); input.value = ''; history.push({ role: 'user', content: text.slice(0, 500) });
     busy = true; const typing = bubble('<span class="typing"><i></i><i></i><i></i></span>'); typing.style.padding = '0';
     const quick = local(text);
-    await new Promise(r => setTimeout(r, 450));
+    let ai = null;
+    if (!aiOff && !quick.warn) ai = await askAI();
+    else await new Promise(r => setTimeout(r, 450));
     typing.remove(); busy = false;
-    renderLocal(quick);
+    if (ai) {
+      modeEl.textContent = 'AI assistant · can make mistakes';
+      const svc = ai.service && KB.services.find(s => s.book === ai.service || s.slug === ai.service);
+      const acts = []; if (ai.book || svc) acts.push({ label: svc ? `Book ${svc.name.toLowerCase()}` : 'Book a visit', act: 'book', arg: svc ? svc.book : '', icon: 'cal', hot: true });
+      if (ai.call) acts.push({ label: `Call ${C.phone}`, href: TEL, icon: 'phone' });
+      bubble(linkify(ai.reply) + (acts.length ? actions(acts) : ''));
+      history.push({ role: 'assistant', content: ai.reply });
+    } else renderLocal(quick);
     save();
   }
   form.addEventListener('submit', e => { e.preventDefault(); send(input.value); });
