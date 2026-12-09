@@ -22,7 +22,7 @@
 - **64+ generated pages:** 10 services, 54 job pages and 50+ searchable service areas
 - **Chat assistant** that answers questions, gives safety guidance and can fill in the booking form
 - **3D homepage** with a gradient scene and chrome logo
-- **Security-first:** strict headers, an allowlisted server, rate-limited chat API, no stored personal data
+- **Security-first:** strict headers, an allowlisted server, no secrets and no stored personal data
 
 ## 🚀 Run it
     npm start      →  http://127.0.0.1:4173   (Ctrl+C to stop)
@@ -35,7 +35,7 @@ public/                      the website (this is the folder you host)
   book.html                  booking page
   service-areas.html         50+ Ontario communities, with search
   privacy.html
-  config.js                  form endpoint, chat setting, phone and email
+  config.js                  form endpoint, phone and email
   robots.txt, _headers       crawler rules, security headers for static hosts
   services/<service>/
     index.html               service overview (10 services)
@@ -46,10 +46,7 @@ public/                      the website (this is the folder you host)
     img/                     optimised photos
     favicon.svg
 server/
-  server.mjs                 local and production server for public/ and /api/chat
-  chat-core.mjs              AI chat backend (reads the API key from the environment)
-  kb.json                    chat knowledge base (generated)
-  netlify-chat.mjs           optional Netlify Function wrapper
+  server.mjs                 local and production server for public/
 src/
   content/data.mjs           all site text: services, areas, brands, FAQs, trust points
   content/subpages.mjs       text for each job page
@@ -67,14 +64,7 @@ This regenerates every page in `public/`. Styling is in `public/assets/css/style
 - **Booking form** on the homepage, booking page and every service page, in 3 steps: service, then day and arrival window, then contact details. There's an "urgent" option that tells people to call.
 - **Two-level Services menu**: hover a service to see its job pages. On phones, each service expands.
 - **"Book a free consultation" panel**: an orange tab on the right edge of every page opens a quick call-back form.
-- **Chat assistant** on every page:
-  - Built-in mode (default) answers about services, areas, brands, FAQs and pricing policy, gives safety guidance for gas smells, CO alarms, sparks and floods, and can fill in the booking form.
-  - AI mode: set an Anthropic API key before starting the server:
-        Windows (Command Prompt):  set ANTHROPIC_API_KEY=your-key  then  npm start
-        Windows (PowerShell):      $env:ANTHROPIC_API_KEY="your-key" ; npm start
-        Mac/Linux:                 ANTHROPIC_API_KEY=your-key npm start
-    Optional CLAUDE_MODEL overrides the default model (claude-haiku-5-5). On static hosting without a server, the chat uses built-in mode automatically.
-  - Safety questions are always answered by the built-in rules.
+- **Chat assistant** on every page, powered by a knowledge base generated from the site content (`kb.js`): it answers about services, areas, brands, FAQs and pricing policy, gives safety guidance for gas smells, CO alarms, sparks and floods, remembers context for short replies, and can fill in the booking form. It works everywhere with no server or setup.
 
 ## 📬 Receiving bookings
 By default a booking opens the visitor's email app with everything filled in, addressed to zhclimatesolutions@gmail.com.
@@ -83,7 +73,7 @@ By default a booking opens the visitor's email app with everything filled in, ad
 ## ☁️ Deploying
 - **Vercel** (set up in `vercel.json`): import this repo at vercel.com/new and click Deploy, with no settings to change. Every push to `main` redeploys automatically. While the site is a prototype, `vercel.json` sends `X-Robots-Tag: noindex` so search engines don't list it. Remove that header at launch.
 - **Static host** (Netlify, Cloudflare Pages, Vercel): publish the `public/` folder. Security headers come from `public/_headers`.
-- **Node host** (for AI chat): run `npm start` with HOST=0.0.0.0 behind HTTPS, and set ANTHROPIC_API_KEY in the host's environment settings (plus ALLOWED_ORIGINS=https://your-domain, and TRUST_PROXY=1 behind a reverse proxy).
+- **Node host**: run `npm start` with HOST=0.0.0.0 behind HTTPS.
 
 ## ✅ Launch checklist
 - The claims used come from ZH's own flyers: licensed and insured, free estimates, 24/7 emergency service.
@@ -91,10 +81,10 @@ By default a booking opens the visitor's email app with everything filled in, ad
 - Add real Google reviews, licence numbers and any warranty or financing details once you have them.
 
 ## 🔒 Security
-- **No secrets in the code.** The API key is read only from the environment on the server and is never sent to the browser. `.gitignore` blocks `.env` files.
+- **No secrets in the code.** `.gitignore` blocks `.env` files.
 - **The server only serves files in public/**, through an allowlist. Source code, server files and dot-files return 404, including upper/lower-case tricks on Windows.
 - **Headers**: CSP, X-Frame-Options, nosniff, Referrer-Policy and Permissions-Policy (plus HSTS on static hosts).
-- **Chat API**: same-site requests only, JSON only, 16 KB body limit, 12 messages per minute per visitor, a site-wide hourly cap (AI_HOURLY_LIMIT, default 300) and a 20-second timeout.
+- **Chat** runs entirely in the browser: nothing typed into it is sent anywhere.
 - **Forms**: length limits, a phone check, a spam honeypot, and everything shown back is escaped. They only post to https form services.
 - **No logins, accounts, database or stored personal data.**
 

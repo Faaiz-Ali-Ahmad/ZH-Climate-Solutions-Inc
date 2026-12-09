@@ -6,9 +6,6 @@
  */
 window.ZH_CONFIG = {
   formEndpoint: "",
-  // Chat assistant: "/api/chat" uses Claude when the server has ANTHROPIC_API_KEY set;
-  // otherwise (or when opened as a file) it falls back to built-in answers automatically. Set to "" to always use built-in answers.
-  aiEndpoint: "/api/chat",
   web3formsKey: "",
   email: "zhclimatesolutions@gmail.com",
   phone: "647-614-4019"
